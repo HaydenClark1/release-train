@@ -1,0 +1,10 @@
+pipelines:
+  pull-requests:
+    '**':
+      - step:
+        name: Commit Enforcement
+        clone:
+          depth: full
+        script:
+          - chmod +x ./scripts/commit-check.sh
+          - ./scripts/commit-check.sh

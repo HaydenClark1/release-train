@@ -1,39 +1,39 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { AlertTriangle, X, Lock, ArrowRight } from 'lucide-react'
-import { SERVICES, STORIES, getDependents, getStoriesForServiceInEnv } from '../data/mock'
-import type { EnvSnapshot, PromotableEnv } from '../types'
+import { AlertTriangle, X, Lock, ArrowRight, Share2 } from 'lucide-react'
+import { STORIES } from '../data/mock'
+import type { Commit, EnvSnapshot, PromotableEnv, Service } from '../types'
 import { ENV_LABELS, ENV_NEXT } from '../types'
+import { getHoldImpact } from '../lib/releasePlan'
 import { Badge } from './Badge'
 import { cn } from '../lib/utils'
 
 interface Props {
   holdTarget: { serviceId: string; fromEnv: PromotableEnv } | null
   snapshots: EnvSnapshot[]
-  onConfirm: (serviceId: string) => void
+  services: Service[]
+  commitsBySha: Record<string, Commit>
+  onConfirm: (serviceIds: string[]) => void
   onCancel: () => void
 }
 
-export function HoldImpactModal({ holdTarget, snapshots, onConfirm, onCancel }: Props) {
+export function HoldImpactModal({ holdTarget, snapshots, services, commitsBySha, onConfirm, onCancel }: Props) {
   const open = holdTarget !== null
-  const service = SERVICES.find(s => s.id === holdTarget?.serviceId)
-  const dependents = holdTarget ? getDependents(holdTarget.serviceId) : []
+  const service = services.find(s => s.id === holdTarget?.serviceId)
   const fromEnv = holdTarget?.fromEnv
   const nextEnv = fromEnv ? ENV_NEXT[fromEnv] : undefined
 
-  // Stories that would be blocked — those in the from-env snapshot tied to affected services
-  const affectedServiceIds = holdTarget ? [holdTarget.serviceId, ...dependents] : []
-  const fromSnapshot = snapshots.find(s => s.environment === fromEnv)
-  const blockedStoryIds = new Set<string>()
-  if (fromSnapshot) {
-    for (const svcId of affectedServiceIds) {
-      for (const ticket of getStoriesForServiceInEnv(svcId, fromSnapshot)) {
-        blockedStoryIds.add(ticket)
-      }
-    }
-  }
-  const blockedStories = STORIES.filter(s => blockedStoryIds.has(s.id))
-
   if (!service || !fromEnv || !nextEnv) return null
+
+  const impact = getHoldImpact(fromEnv, snapshots, services, commitsBySha, service.id)
+  const coupled = impact.serviceIds
+    .map(id => services.find(s => s.id === id))
+    .filter(Boolean) as Service[]
+  // All services that will be held, including the one the user clicked.
+  const allHeld = [service.id, ...impact.serviceIds]
+
+  // For each coupled service, the shared ticket(s) that drag it along.
+  const ticketsForService = (id: string) =>
+    impact.tickets.filter(t => t.serviceIds.includes(id)).map(t => t.ticketId)
 
   return (
     <Dialog.Root open={open} onOpenChange={o => { if (!o) onCancel() }}>
@@ -52,10 +52,9 @@ export function HoldImpactModal({ holdTarget, snapshots, onConfirm, onCancel }: 
                   <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400" />
                 </div>
                 <Dialog.Title className="font-semibold text-[15px] text-ink dark:text-white">
-                  Hold Impact
+                  Confirm hold
                 </Dialog.Title>
               </div>
-              {/* Promotion arrow — shows exactly what will be blocked */}
               <div className="flex items-center gap-1.5 pl-8 text-xs text-gray-400 dark:text-gray-500">
                 <span className="font-medium text-gray-600 dark:text-gray-300">{service.name}</span>
                 <span className="font-semibold text-gray-300 dark:text-gray-600">·</span>
@@ -74,58 +73,64 @@ export function HoldImpactModal({ holdTarget, snapshots, onConfirm, onCancel }: 
           </div>
 
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
-            Promotions from lower environments into{' '}
-            <span className="text-ink dark:text-white font-medium">{ENV_LABELS[fromEnv]}</span>{' '}
-            continue as normal — only the{' '}
-            <span className="text-ink dark:text-white font-medium">
-              {ENV_LABELS[fromEnv]} → {ENV_LABELS[nextEnv]}
-            </span>{' '}
-            step is blocked.
+            {coupled.length === 0 ? (
+              <>No other services share a ticket with <span className="text-ink dark:text-white font-medium">{service.name}</span> in this promotion, so only it will be held.</>
+            ) : (
+              <>
+                <span className="text-ink dark:text-white font-medium">{service.name}</span> shares tickets with other services. Because a ticket promotes atomically, those services must be held together.
+              </>
+            )}
           </p>
 
-          {/* Dependent services */}
+          {/* Services that will also be held */}
           <section className="mb-5">
             <h3 className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-2.5">
-              Also held ({dependents.length})
+              Will also be held ({coupled.length})
             </h3>
-            {dependents.length === 0 ? (
+            {coupled.length === 0 ? (
               <p className="text-sm text-gray-400 dark:text-gray-600 italic">No other services will be held.</p>
             ) : (
               <ul className="space-y-1.5">
-                {dependents.map(id => {
-                  const svc = SERVICES.find(s => s.id === id)!
-                  return (
-                    <li key={id} className="flex items-center gap-2.5 text-sm">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
-                      <span className="text-ink dark:text-gray-200 font-medium">{svc.name}</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs">depends on {service.name}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
-
-          {/* Blocked stories */}
-          <section className="mb-6">
-            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-2.5">
-              Stories that won't reach {ENV_LABELS[nextEnv]} ({blockedStories.length})
-            </h3>
-            {blockedStories.length === 0 ? (
-              <p className="text-sm text-gray-400 dark:text-gray-600 italic">No stories will be blocked.</p>
-            ) : (
-              <ul className="space-y-2">
-                {blockedStories.map(story => (
-                  <li key={story.id} className="flex items-center gap-2 text-sm">
-                    <Badge variant={story.priority === 'critical' ? 'danger' : story.priority === 'high' ? 'warning' : 'muted'}>
-                      {story.id}
-                    </Badge>
-                    <span className="text-gray-600 dark:text-gray-300 truncate text-[13px]">{story.title}</span>
+                {coupled.map(svc => (
+                  <li key={svc.id} className="flex items-center gap-2.5 text-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
+                    <span className="text-ink dark:text-gray-200 font-medium">{svc.name}</span>
+                    <span className="flex items-center gap-1 text-gray-400 dark:text-gray-500 text-xs">
+                      <Share2 size={10} />
+                      shares {ticketsForService(svc.id).join(', ')}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </section>
+
+          {/* Shared tickets causing the cascade */}
+          {impact.tickets.length > 0 && (
+            <section className="mb-6">
+              <h3 className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-2.5">
+                Shared tickets blocked ({impact.tickets.length})
+              </h3>
+              <ul className="space-y-2">
+                {impact.tickets.map(t => {
+                  const story = STORIES.find(s => s.id === t.ticketId)
+                  return (
+                    <li key={t.ticketId} className="flex items-center gap-2 text-sm">
+                      <Badge variant={story?.priority === 'critical' ? 'danger' : story?.priority === 'high' ? 'warning' : 'default'}>
+                        {t.ticketId}
+                      </Badge>
+                      <span className="text-gray-500 dark:text-gray-400 text-xs">
+                        {t.serviceIds.length} services
+                      </span>
+                      {story && (
+                        <span className="text-gray-600 dark:text-gray-300 truncate text-[13px]">{story.title}</span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* Actions */}
           <div className="flex gap-2.5 justify-end pt-4 border-t border-gray-100 dark:border-dark-border">
@@ -136,7 +141,7 @@ export function HoldImpactModal({ holdTarget, snapshots, onConfirm, onCancel }: 
               Cancel
             </button>
             <button
-              onClick={() => onConfirm(holdTarget!.serviceId)}
+              onClick={() => onConfirm(allHeld)}
               className={cn(
                 'px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors',
                 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm',
@@ -144,7 +149,7 @@ export function HoldImpactModal({ holdTarget, snapshots, onConfirm, onCancel }: 
               )}
             >
               <Lock size={12} />
-              Hold {ENV_LABELS[fromEnv]} → {ENV_LABELS[nextEnv]}
+              Hold {allHeld.length} service{allHeld.length > 1 ? 's' : ''}
             </button>
           </div>
         </Dialog.Content>

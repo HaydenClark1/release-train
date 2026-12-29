@@ -1,0 +1,10 @@
+# Deployment state for the PRODUCTION environment. See dev.yml for the format.
+# Services not yet promoted to production are omitted.
+environment: production
+services:
+  svc-orchestrator:
+    commit: d0e1f2a
+  svc-account-servicing:
+    commit: b4c5d6e
+  svc-communications:
+    commit: f8a9b0c

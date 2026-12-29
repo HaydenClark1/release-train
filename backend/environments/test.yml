@@ -1,0 +1,23 @@
+# Deployment state for the TEST environment. See dev.yml for the format.
+environment: test
+services:
+  release-train:
+    commit: 4e231b8
+  svc-ffc-ui:
+    commit: a1b2c3d
+  svc-api-facade:
+    commit: d4e5f6a
+  svc-admin-facade:
+    commit: f6a7b8c
+  svc-admin-scheduler:
+    commit: b8c9d0e
+  svc-orchestrator:
+    commit: e1f2a3b
+  svc-dealer-mgmt:
+    commit: f2a3b4c
+  svc-account-servicing:
+    commit: c5d6e7f
+  svc-evs:
+    commit: d6e7f8a
+  svc-communications:
+    commit: f8a9b0c

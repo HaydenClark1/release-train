@@ -1,0 +1,30 @@
+# Deployment state for the DEV environment.
+# Each service pins the single commit SHA currently deployed here; the backend
+# expands this into "all commits that have reached dev" using Bitbucket history.
+# Omit a service entirely if it is not deployed in this environment.
+# Add `held: true` to hold a service from promoting out on the next train.
+environment: dev
+services:
+  # The one service currently configured via SERVICES_JSON.
+  release-train:
+    commit: 787c330
+  # The entries below are illustrative; they are ignored until their services
+  # are added to the backend's service registry (SERVICES_JSON / services.config.ts).
+  svc-ffc-ui:
+    commit: c3d4e5f
+  svc-api-facade:
+    commit: e5f6a7b
+  svc-admin-facade:
+    commit: a7b8c9d
+  svc-admin-scheduler:
+    commit: c9d0e1f
+  svc-orchestrator:
+    commit: e1f2a3b
+  svc-dealer-mgmt:
+    commit: a3b4c5d
+  svc-account-servicing:
+    commit: c5d6e7f
+  svc-evs:
+    commit: e7f8a9b
+  svc-communications:
+    commit: a9b0c1d

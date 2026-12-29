@@ -1,0 +1,14 @@
+# Deployment state for the QA environment. See dev.yml for the format.
+# Services not yet promoted to QA are omitted.
+environment: qa
+services:
+  svc-admin-facade:
+    commit: f6a7b8c
+  svc-orchestrator:
+    commit: d0e1f2a
+  svc-account-servicing:
+    commit: b4c5d6e
+  svc-evs:
+    commit: d6e7f8a
+  svc-communications:
+    commit: f8a9b0c

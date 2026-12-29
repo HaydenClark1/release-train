@@ -43,12 +43,12 @@ export function ServiceCard({ service, snapshot, commitsBySha, isPending, canHol
 
   return (
     <div className={cn(
-      'rounded-xl border transition-all duration-150 overflow-hidden',
+      'rounded-xl border transition-all duration-150 overflow-hidden shrink-0',
       // State-based left accent via box-shadow
       isHeld
         ? 'bg-amber-50 border-amber-200 shadow-[inset_3px_0_0_0_#f59e0b] dark:bg-amber-500/5 dark:border-amber-500/30 dark:shadow-[inset_3px_0_0_0_#d97706]'
         : isPending
-          ? 'bg-white border-brand/30 shadow-[inset_3px_0_0_0_#06a800] dark:bg-dark-700 dark:border-brand/25 dark:shadow-[inset_3px_0_0_0_#06a800]'
+          ? 'bg-white border-brand/30 shadow-[inset_3px_0_0_0_var(--color-brand)] dark:bg-dark-700 dark:border-brand/25 dark:shadow-[inset_3px_0_0_0_var(--color-brand)]'
           : hasContent
             ? 'bg-white border-gray-200 shadow-sm dark:bg-dark-700 dark:border-dark-border dark:shadow-none'
             : 'bg-cream-raised border-gray-100 dark:bg-dark-800 dark:border-dark-border opacity-50',

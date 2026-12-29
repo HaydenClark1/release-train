@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
-import { LayoutGrid, List } from 'lucide-react'
+import { LayoutGrid, List, Workflow } from 'lucide-react'
 import { AppHeader } from './components/AppHeader'
 import { EnvironmentBoard } from './components/EnvironmentBoard'
 import { StoryView } from './components/StoryView'
+import { DependencyView } from './components/DependencyView'
 import { HoldImpactModal } from './components/HoldImpactModal'
 import { INITIAL_ENV_SNAPSHOTS, SERVICES as MOCK_SERVICES, COMMITS as MOCK_COMMITS } from './data/mock'
 import { fetchEnvironments, fetchServices, fetchAllCommits, type ServiceRef, type ServiceCommits } from './data/api'
@@ -26,8 +27,15 @@ function indexCommits(groups: ServiceCommits[]): Record<string, Commit> {
   return map
 }
 
+/** Build the commit-by-sha map from the bundled mock commits. */
+function mockCommitsBySha(): Record<string, Commit> {
+  return Object.fromEntries(MOCK_COMMITS.map(c => [c.sha, c]))
+}
+
 export default function App() {
   const [isDark, setIsDark] = useState(true)
+  // "Demo data" uses the bundled mock and never calls the backend / Bitbucket.
+  const [useMock, setUseMock] = useState(() => localStorage.getItem('rt-data-source') === 'mock')
   const [snapshots, setSnapshots] = useState<EnvSnapshot[]>([])
   const [services, setServices] = useState<Service[]>([])
   const [commitsBySha, setCommitsBySha] = useState<Record<string, Commit>>({})
@@ -35,10 +43,20 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [holdTarget, setHoldTarget] = useState<HoldTarget>(null)
 
-  // Load the service list, deployment state and commits from the backend on
-  // mount. Falls back to mock data so the board still renders if the API is down.
+  // Load data whenever the source changes. Demo mode resolves synchronously from
+  // the bundled mock; live mode fetches from the backend, falling back to mock.
   useEffect(() => {
+    if (useMock) {
+      setSnapshots(INITIAL_ENV_SNAPSHOTS)
+      setServices(MOCK_SERVICES)
+      setCommitsBySha(mockCommitsBySha())
+      setError(null)
+      setLoading(false)
+      return
+    }
+
     let cancelled = false
+    setLoading(true)
     Promise.all([fetchEnvironments(), fetchServices(), fetchAllCommits()])
       .then(([envs, svcs, commitGroups]) => {
         if (cancelled) return
@@ -52,7 +70,7 @@ export default function App() {
         setError(err.message)
         setSnapshots(INITIAL_ENV_SNAPSHOTS)
         setServices(MOCK_SERVICES)
-        setCommitsBySha(Object.fromEntries(MOCK_COMMITS.map(c => [c.sha, c])))
+        setCommitsBySha(mockCommitsBySha())
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -60,16 +78,26 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [useMock])
+
+  function toggleDataSource() {
+    setUseMock(prev => {
+      const next = !prev
+      localStorage.setItem('rt-data-source', next ? 'mock' : 'live')
+      return next
+    })
+  }
 
   function handleHoldClick(serviceId: string, fromEnv: PromotableEnv) {
     setHoldTarget({ serviceId, fromEnv })
   }
 
-  function handleHoldConfirm(serviceId: string) {
+  // The modal has already resolved the full set of services to hold (the target
+  // plus every service coupled to it by a shared ticket) and the PO approved it.
+  function handleHoldConfirm(serviceIds: string[]) {
     if (!holdTarget) return
     const { fromEnv } = holdTarget
-    const toHold = new Set([serviceId, ...computeDependents(services, serviceId)])
+    const toHold = new Set(serviceIds)
     setSnapshots(prev =>
       prev.map(snap => ({
         ...snap,
@@ -100,13 +128,19 @@ export default function App() {
   return (
     <div className={cn(isDark && 'dark')}>
       <div className="flex flex-col h-screen bg-cream dark:bg-dark-900 text-ink dark:text-gray-100 transition-colors duration-200">
-        <AppHeader isDark={isDark} onToggleTheme={() => setIsDark(d => !d)} />
+        <AppHeader
+          isDark={isDark}
+          onToggleTheme={() => setIsDark(d => !d)}
+          useMock={useMock}
+          onToggleDataSource={toggleDataSource}
+        />
 
         <Tabs.Root defaultValue="environments" className="flex flex-col flex-1 min-h-0">
           <div className="bg-white dark:bg-dark-800 border-b border-gray-200/80 dark:border-dark-border px-6">
             <Tabs.List className="flex gap-0 -mb-px">
               <TabTrigger value="environments" icon={<LayoutGrid size={13} />}>Environments</TabTrigger>
               <TabTrigger value="stories" icon={<List size={13} />}>Story Pipeline</TabTrigger>
+              <TabTrigger value="release" icon={<Workflow size={13} />}>Release Plan</TabTrigger>
             </Tabs.List>
           </div>
 
@@ -133,33 +167,27 @@ export default function App() {
           <Tabs.Content value="stories" className="flex-1 min-h-0 overflow-auto">
             {loading ? <LoadingState /> : <StoryView snapshots={snapshots} />}
           </Tabs.Content>
+
+          <Tabs.Content value="release" className="flex-1 min-h-0 overflow-auto">
+            {loading ? (
+              <LoadingState />
+            ) : (
+              <DependencyView services={services} snapshots={snapshots} commitsBySha={commitsBySha} />
+            )}
+          </Tabs.Content>
         </Tabs.Root>
 
         <HoldImpactModal
           holdTarget={holdTarget}
           snapshots={snapshots}
+          services={services}
+          commitsBySha={commitsBySha}
           onConfirm={handleHoldConfirm}
           onCancel={() => setHoldTarget(null)}
         />
       </div>
     </div>
   )
-}
-
-/** Transitive set of services that depend on the target, over the live list. */
-function computeDependents(services: Service[], target: string): string[] {
-  const result = new Set<string>()
-  const queue = [target]
-  while (queue.length) {
-    const current = queue.shift()!
-    for (const svc of services) {
-      if (svc.dependsOn.includes(current) && !result.has(svc.id)) {
-        result.add(svc.id)
-        queue.push(svc.id)
-      }
-    }
-  }
-  return [...result]
 }
 
 function LoadingState() {

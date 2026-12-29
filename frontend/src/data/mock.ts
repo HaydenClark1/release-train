@@ -37,10 +37,13 @@ export const STORIES: JiraStory[] = [
   { id: 'PLAT-101', title: 'API facade — per-client rate limit configuration',      teamId: 'team-platform',      priority: 'high' },
   { id: 'PLAT-102', title: 'Admin facade — OAuth2 token introspection endpoint',    teamId: 'team-platform',      priority: 'critical' },
   { id: 'PLAT-103', title: 'API facade — correlation ID propagation headers',       teamId: 'team-platform',      priority: 'medium' },
+  { id: 'PLAT-104', title: 'Shared auth-token rollout (API + Admin facade)',         teamId: 'team-platform',      priority: 'high' },
   { id: 'ORCH-201', title: 'Orchestrator — saga pattern for account activation',    teamId: 'team-orchestration', priority: 'critical' },
   { id: 'ORCH-202', title: 'Orchestrator — dead-letter queue retry handling',       teamId: 'team-orchestration', priority: 'high' },
+  { id: 'ORCH-203', title: 'Distributed tracing (orchestrator, API facade, comms)',  teamId: 'team-orchestration', priority: 'high' },
   { id: 'CORE-301', title: 'Account servicing — balance recalculation engine',      teamId: 'team-core',          priority: 'critical' },
   { id: 'CORE-302', title: 'Account servicing — soft-delete account endpoint',      teamId: 'team-core',          priority: 'medium' },
+  { id: 'CORE-303', title: 'Account-ID migration (account, orchestrator, dealer, EVS)', teamId: 'team-core',       priority: 'critical' },
   { id: 'EVS-401',  title: 'EVS — charging session telemetry ingestion',            teamId: 'team-evs',           priority: 'high' },
   { id: 'EVS-402',  title: 'EVS — tariff rate lookup cache layer',                  teamId: 'team-evs',           priority: 'medium' },
   { id: 'COMMS-501',title: 'Communications — SMS delivery receipt webhook',         teamId: 'team-comms',         priority: 'medium' },
@@ -63,10 +66,12 @@ export const COMMITS: Commit[] = [
   // api-facade
   { sha: 'd4e5f6a', serviceId: 'svc-api-facade', jiraTicketId: 'PLAT-101', message: 'feat(api-facade): PLAT-101 per-client rate limit config',       author: 'bob',    timestamp: '2026-12-17T14:30:00Z' },
   { sha: 'e5f6a7b', serviceId: 'svc-api-facade', jiraTicketId: 'PLAT-103', message: 'feat(api-facade): PLAT-103 inject X-Correlation-ID header',     author: 'bob',    timestamp: '2026-12-18T16:45:00Z' },
+  { sha: 'aa11bb2', serviceId: 'svc-api-facade', jiraTicketId: 'PLAT-104', message: 'feat(api-facade): PLAT-104 shared auth-token rollout',         author: 'bob',    timestamp: '2026-12-19T09:00:00Z' },
 
   // admin-facade
   { sha: 'f6a7b8c', serviceId: 'svc-admin-facade', jiraTicketId: 'PLAT-102', message: 'feat(admin-facade): PLAT-102 OAuth2 token introspection',     author: 'carol',  timestamp: '2026-12-16T10:00:00Z' },
   { sha: 'a7b8c9d', serviceId: 'svc-admin-facade', jiraTicketId: 'PLAT-102', message: 'test(admin-facade): PLAT-102 introspection integration tests', author: 'carol', timestamp: '2026-12-17T09:00:00Z' },
+  { sha: 'cc33dd4', serviceId: 'svc-admin-facade', jiraTicketId: 'PLAT-104', message: 'feat(admin-facade): PLAT-104 shared auth-token rollout',       author: 'carol',  timestamp: '2026-12-19T10:00:00Z' },
 
   // admin-scheduler
   { sha: 'b8c9d0e', serviceId: 'svc-admin-scheduler', jiraTicketId: 'SCHED-701', message: 'feat(scheduler): SCHED-701 payment reminder job template',  author: 'dave',  timestamp: '2026-12-15T13:00:00Z' },
@@ -91,6 +96,17 @@ export const COMMITS: Commit[] = [
   // communications
   { sha: 'f8a9b0c', serviceId: 'svc-communications', jiraTicketId: 'COMMS-501', message: 'feat(comms): COMMS-501 SMS delivery receipt webhook handler', author: 'ivan',  timestamp: '2026-12-15T11:00:00Z' },
   { sha: 'a9b0c1d', serviceId: 'svc-communications', jiraTicketId: 'COMMS-502', message: 'feat(comms): COMMS-502 bulk notification rate limiter',       author: 'ivan',  timestamp: '2026-12-18T10:00:00Z' },
+
+  // Cross-service tickets — one ticket, multiple services (promote atomically)
+  // ORCH-203: distributed tracing across 3 services
+  { sha: 'b1c2d30', serviceId: 'svc-orchestrator',     jiraTicketId: 'ORCH-203', message: 'feat(orch): ORCH-203 propagate W3C trace context',           author: 'eve',   timestamp: '2026-12-19T12:00:00Z' },
+  { sha: 'b1c2d31', serviceId: 'svc-api-facade',       jiraTicketId: 'ORCH-203', message: 'feat(api-facade): ORCH-203 emit trace headers downstream', author: 'bob',   timestamp: '2026-12-19T12:30:00Z' },
+  { sha: 'b1c2d32', serviceId: 'svc-communications',   jiraTicketId: 'ORCH-203', message: 'feat(comms): ORCH-203 record spans for outbound sends',    author: 'ivan',  timestamp: '2026-12-19T13:00:00Z' },
+  // CORE-303: account-id format migration across 4 services
+  { sha: 'e4f5a60', serviceId: 'svc-account-servicing', jiraTicketId: 'CORE-303', message: 'feat(account): CORE-303 widen account id to ULID',         author: 'grace', timestamp: '2026-12-20T09:00:00Z' },
+  { sha: 'e4f5a61', serviceId: 'svc-orchestrator',     jiraTicketId: 'CORE-303', message: 'feat(orch): CORE-303 accept ULID account ids',             author: 'eve',   timestamp: '2026-12-20T09:30:00Z' },
+  { sha: 'e4f5a62', serviceId: 'svc-dealer-mgmt',      jiraTicketId: 'CORE-303', message: 'feat(dealer): CORE-303 map legacy ids to ULID',            author: 'frank', timestamp: '2026-12-20T10:00:00Z' },
+  { sha: 'e4f5a63', serviceId: 'svc-evs',              jiraTicketId: 'CORE-303', message: 'feat(evs): CORE-303 store ULID on charging sessions',       author: 'heidi', timestamp: '2026-12-20T10:30:00Z' },
 ]
 
 // Environment snapshots — which commits have reached each environment
@@ -99,14 +115,14 @@ export const INITIAL_ENV_SNAPSHOTS: EnvSnapshot[] = [
     environment: 'dev',
     services: [
       { serviceId: 'svc-ffc-ui',            commitShas: ['a1b2c3d', 'b2c3d4e', 'c3d4e5f'], isHeld: false },
-      { serviceId: 'svc-api-facade',         commitShas: ['d4e5f6a', 'e5f6a7b'],            isHeld: false },
-      { serviceId: 'svc-admin-facade',       commitShas: ['f6a7b8c', 'a7b8c9d'],            isHeld: false },
+      { serviceId: 'svc-api-facade',         commitShas: ['d4e5f6a', 'e5f6a7b', 'aa11bb2', 'b1c2d31'], isHeld: false },
+      { serviceId: 'svc-admin-facade',       commitShas: ['f6a7b8c', 'a7b8c9d', 'cc33dd4'], isHeld: false },
       { serviceId: 'svc-admin-scheduler',    commitShas: ['b8c9d0e', 'c9d0e1f'],            isHeld: false },
-      { serviceId: 'svc-orchestrator',       commitShas: ['d0e1f2a', 'e1f2a3b'],            isHeld: false },
-      { serviceId: 'svc-dealer-mgmt',        commitShas: ['f2a3b4c', 'a3b4c5d'],            isHeld: false },
-      { serviceId: 'svc-account-servicing',  commitShas: ['b4c5d6e', 'c5d6e7f'],            isHeld: false },
-      { serviceId: 'svc-evs',               commitShas: ['d6e7f8a', 'e7f8a9b'],            isHeld: false },
-      { serviceId: 'svc-communications',     commitShas: ['f8a9b0c', 'a9b0c1d'],            isHeld: false },
+      { serviceId: 'svc-orchestrator',       commitShas: ['d0e1f2a', 'e1f2a3b', 'b1c2d30', 'e4f5a61'], isHeld: false },
+      { serviceId: 'svc-dealer-mgmt',        commitShas: ['f2a3b4c', 'a3b4c5d', 'e4f5a62'], isHeld: false },
+      { serviceId: 'svc-account-servicing',  commitShas: ['b4c5d6e', 'c5d6e7f', 'e4f5a60'], isHeld: false },
+      { serviceId: 'svc-evs',               commitShas: ['d6e7f8a', 'e7f8a9b', 'e4f5a63'], isHeld: false },
+      { serviceId: 'svc-communications',     commitShas: ['f8a9b0c', 'a9b0c1d', 'b1c2d32'], isHeld: false },
     ],
   },
   {

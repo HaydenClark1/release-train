@@ -1,10 +1,12 @@
-import { Train, Clock, Sun, Moon } from 'lucide-react'
+import { Train, Clock, Sun, Moon, Database, FlaskConical } from 'lucide-react'
 import { NEXT_RELEASE_TRAIN } from '../data/mock'
 import { cn } from '../lib/utils'
 
 interface Props {
   isDark: boolean
   onToggleTheme: () => void
+  useMock: boolean
+  onToggleDataSource: () => void
 }
 
 function useCountdown(target: string) {
@@ -15,7 +17,7 @@ function useCountdown(target: string) {
   return `${h}h ${m}m`
 }
 
-export function AppHeader({ isDark, onToggleTheme }: Props) {
+export function AppHeader({ isDark, onToggleTheme, useMock, onToggleDataSource }: Props) {
   const countdown = useCountdown(NEXT_RELEASE_TRAIN.scheduledAt)
 
   return (
@@ -37,6 +39,21 @@ export function AppHeader({ isDark, onToggleTheme }: Props) {
 
       {/* Right side */}
       <div className="flex items-center gap-3">
+        {/* Data source toggle: Live (backend/Bitbucket) vs Demo (local mock) */}
+        <button
+          onClick={onToggleDataSource}
+          title={useMock ? 'Using demo data — click for live data' : 'Using live data — click for demo data'}
+          className={cn(
+            'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors',
+            useMock
+              ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100 dark:bg-amber-500/10 dark:border-amber-500/25 dark:text-amber-400'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/25 dark:text-emerald-400',
+          )}
+        >
+          {useMock ? <FlaskConical size={12} /> : <Database size={12} />}
+          {useMock ? 'Demo data' : 'Live data'}
+        </button>
+
         {/* Next train chip */}
         <div className={cn(
           'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium',
